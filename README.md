@@ -22,7 +22,7 @@
 
 **What did not work.** Retraining on all scored agents cut the stopped-agent miss rate by 0.48 but left braking unchanged (-1.1%): the planner weighs risk at 100x probability, and the retrained model still gives about a quarter of parked cars more than 5% probability of moving (exploratory). A 75/25 focal and stopped-agent training mix also failed (2.7% more brakes). Both cost focal accuracy. The v2 training-selection intervention also fails its braking bar: 8.6% [0.2, 15.3] reduction, with focal miss rate rising from 22.70% to 26.15%. Its stopped-agent accuracy benefit is substantial and exceeds the selection sham. The v2 scope tests reject generalising the stopped-agent accuracy failure to QCNet or the registered two-second horizons.
 
-**Where the evidence stops.** The closed loop is a privileged harness: speed-only planning along the human's route, with other agents replaying their logs. A replay of every Stage 4 drive shows that 77 to 84% of at-fault collisions happen after the car has passed the end of the human's logged route, so the collision margin mostly measures that extension. Scored only on the route, the brake cut is 68% [63, 72], but there the registered collision control fails (the stand-still forecast collides only 1.6x as often as the model, against 5.2x over the full drive), so route-only collision results are weak evidence. On the same scenes, in a stop-line harness with route exceedance below 1e-6 m ([diagnostics](reports/followups/study_e_stopline_diagnostics.json)), the braking result holds over full drives (70% [66, 73], 37 pp beyond a dose-matched sham), while no arm collides more often than the replayed human drive does (exploratory). ([Limitations](#limitations))
+**Scope of the evidence.** The closed loop is a privileged harness: speed-only planning along the human's route, with other agents replaying their logs. A replay of every Stage 4 drive shows that 77 to 84% of at-fault collisions happen after the car has passed the end of the human's logged route, so the collision margin mostly measures that extension. Scored only on the route, the brake cut is 68% [63, 72], but there the registered collision control fails (the stand-still forecast collides only 1.6x as often as the model, against 5.2x over the full drive), so route-only collision results are weak evidence. On the same scenes, in a stop-line harness with route exceedance below 1e-6 m ([diagnostics](reports/followups/study_e_stopline_diagnostics.json)), the braking result holds over full drives (70% [66, 73], 37 pp beyond a dose-matched sham), while no arm collides more often than the replayed human drive does (exploratory). ([Limitations](#limitations))
 
 **Engineering.** Under the fix, stopped agents need no model call: 63% fewer agents go through inference, decisions are identical at all 3,000 test replans, and the TensorRT FP16 replan is 14% faster. The numpy planner, 69% of replan time, is the bottleneck, not the model. ([Deployment](#deployment))
 
@@ -45,7 +45,7 @@ The rest of this page is the full study in the order it was run: [the questions]
 | **H9** | Does the focal + scored-agent model fix the open-loop error without hurting focal agents? | Miss rate, stopped non-focal and focal agents | at least 0.15 lower; focal no worse than +0.02 |
 | **H10** | Does the stopped-agent fix replicate on fresh scenes? | Unnecessary hard brakes, PATCH vs focal-only, 8,140 unused training scenes | at least 30% fewer, collisions within +0.3 pp |
 | **H11** | Is it specific to stopped agents? | PATCH's reduction minus a dose-matched sham's (same number of random agents) | at least 20 pp larger |
-| **H12** | Is removing moving-mode probability enough? | TRIM (drop stopped agents' moving modes) vs focal-only | at least 30% fewer, collisions within +0.3 pp |
+| **H12** | Is removing moving-mode probability enough (TRIM keeps a constant-velocity fallback)? | TRIM (drop stopped agents' moving modes) vs focal-only | at least 30% fewer, collisions within +0.3 pp |
 | **H13** | Can a retrained model do it? | MIX (75% focal, 25% stopped-agent samples) vs focal-only; focal miss rate | at least 30% fewer brakes, collisions within +0.3 pp, focal no worse than +0.02 |
 
 Pre-registrations, including every deviation and the reason for it:
@@ -178,7 +178,7 @@ The fold-consistency p-values sit at the 6-fold floor and are descriptive only; 
 | Everyone stands still | 5.1% | 3.2% | 2.4% | 1.57x |
 | Human drive replayed | 0.4% | 0.4% | n/a | 1.00x |
 
-### Exploratory findings (not registered, labelled permanently)
+### Exploratory findings (not registered)
 
 - **Knowing it is wrong is not knowing it is somewhere new.** No uncertainty signal meaningfully separates unseen-city scenarios from seen-city ones (mean AUROC 0.505 to 0.518 across the four signals, chance is 0.5), even though ensemble disagreement ranks that city's errors with no detectable difference from the seen cities (H3; not a proof of equivalence).
 - **Mode spread and ensemble disagreement catch a similar share of misses.** Scoring each model's own mode spread against its own errors gives the same point estimate in the unseen city as ensemble disagreement (capture fraction 0.333 vs 0.333; no paired test of the difference was run), at a third of the inference cost. (An earlier version of this line reported 0.40; that figure averaged the spread across the three seeds, which is itself an ensemble, and was corrected after a review.) Mode entropy (0.24) and Mahalanobis distance of the scene embedding (0.17) are weaker.
@@ -186,7 +186,7 @@ The fold-consistency p-values sit at the 6-fold floor and are descriptive only; 
 
 ## Follow-up studies: why the planner phantom-brakes
 
-A review asked two things: how the model compares with simple baselines on the same data, and how accurate the forecasts the planner actually consumes are (Stage 1 scored only the focal agent; the planner forecasts up to 16 surrounding agents). A development-slice smoke test answered the second question in an unexpected way, and the finding was registered as H6 before any validation scoring.
+A review asked two things: how the model compares with simple baselines on the same data, and how accurate the forecasts the planner actually consumes are (Stage 1 scored only the focal agent; the planner forecasts up to 16 surrounding agents). A development-slice integration check answered the second question in an unexpected way, and the finding was registered as H6 before any validation scoring.
 
 **Stage 3a** (2.87M agent forecasts on validation; decisions by 98.75% scenario-cluster bootstrap; [results](reports/stage3a/results.json)):
 
@@ -224,7 +224,7 @@ Why this likely happens: 13.1% of training focal agents (26,233) are stopped at 
 
 Controls: the stand-still forecast collides 5.6x as often as the model (pass); the replayed human drive has 0.35% at-fault collisions under the new rule (pass).
 
-**Honest caveat on the sham.** The dose-matched sham gives constant-velocity forecasts to randomly chosen *moving* agents. Because the planner's agent set is dominated by parked cars, it could only reach 43% of PATCH's dose ([audit](reports/stage3/audit_dose.json), deviation 3). The sham increased braking (-12.4%) and collisions (+1.2 pp), the opposite of PATCH, which supports a stopped-specific effect by direction, but it is not a matched comparison. PATCH also changes both the forecast trajectory and its probability. Together with H6, H8 points to how stopped agents' forecasts enter the planner, but Stage 3 does not isolate focal-selection bias as the only cause. Stage 4 below repeated this with a properly dose-matched sham on fresh scenes.
+**The Stage 3 sham.** The sham gives constant-velocity forecasts to randomly chosen *moving* agents. Because the planner's agent set is dominated by parked cars, it reached 43% of PATCH's dose ([audit](reports/stage3/audit_dose.json), deviation 3). The sham increased braking (-12.4%) and collisions (+1.2 pp), the opposite of PATCH, which supports a stopped-specific effect by direction. PATCH changes both the forecast trajectory and its probability. Together with H6, H8 points to how stopped agents' forecasts enter the planner. Stage 4 below repeats the comparison with a dose-matched sham on fresh scenes and carries the matched-dose claim. See [Limitations](#limitations).
 
 **Exploratory, not registered** ([numbers](reports/stage3/exploratory_moving_mode_mass.json), development slice): why does retraining fix the open-loop error but not the braking? On stopped non-focal agents the focal-only model puts 95% of its probability on moving modes; the focal + scored-agent model (MULTI) puts 10%. But about a quarter of truly parked cars still get more than 5% probability on a moving mode, and the registered planner weights risk at 100x probability, so a 5% mode crossing its path outweighs the whole progress term. The PATCH arm sets that probability to exactly zero. Best-of-6 miss rate cannot see this: a forecast can be "right" by the benchmark and still make the planner brake.
 
@@ -239,14 +239,14 @@ Stage 3 reused already-scored validation scenes and its sham reached only 43% of
 | **H10** PATCH vs focal-only: unnecessary hard brakes | **44.9% fewer** | [37.7%, 51.4%] | supported |
 | H10 collisions (margin +0.3 pp) | +0.04 pp | [-0.14, +0.22] pp | passes |
 | **H11** PATCH minus dose-matched sham | **41.0 pp** larger reduction (sham alone: 3.9% fewer brakes, interval from 5.4% more to 12.1% fewer, no detectable reduction) | [32.8, 50.2] pp | supported |
-| **H12** TRIM (drop stopped agents' moving modes) vs focal-only | **43.1% fewer** | [36.0%, 49.5%] | supported |
+| **H12** TRIM-with-fallback (drop stopped agents' moving modes; constant velocity where no stationary mode) vs focal-only | **43.1% fewer** | [36.0%, 49.5%] | supported |
 | H12 collisions | +0.05 pp | [-0.13, +0.22] pp | passes |
 | **H13** MIX (75% focal, 25% stopped non-focal samples) vs focal-only | 2.7% *more* brakes | [-12.1%, +5.1%] | killed |
 | H13 focal miss rate (must be within +0.02) | +0.013 (0.236 vs 0.223) | [+0.005, +0.022] | fails |
 
 Controls: the stand-still forecast collides 5.2x as often as the model; the replayed human drive has 0.38% at-fault collisions; 640 seed-averaged brake events in the control arm (floor 100).
 
-**Caveat on TRIM.** For about 67% of stopped agents the model had no mode that stays within 2 m, so TRIM fell back to constant velocity. TRIM is therefore mostly PATCH: H12's result does not show whether dropping moving-mode probability alone is enough on the agents where the model has a stationary mode (no arm without the fallback was run), and it is weak evidence that probability mass, rather than the trajectory, is the mechanism. An exploratory follow-up (study A, below) ran that missing arm.
+**TRIM with fallback.** For about 67% of stopped agents the model had no mode that stays within 2 m, so TRIM used a constant-velocity fallback and H12 measures TRIM-with-fallback, which is mostly PATCH. Study A (below) runs the arm without the fallback. See [Limitations](#limitations).
 
 **Descriptive only: per-replan risk calibration** (first three replans, which have a full 4 s future; contacts are rare, so Brier scores are small). On stopped agents, PATCH and TRIM halve the planner's risk error (Brier 0.0018 to 0.0009) but rank risky agents worse (AUROC 0.67 to 0.55 and 0.56); the oracle reaches 0.86. The fix works by removing false alarms, not by predicting real conflicts better.
 
@@ -338,7 +338,9 @@ Every one of these was found by a diagnostic before any change was made, and eac
 - **One dataset, six US cities.** No left-hand traffic and no weather split.
 - **The city-shift model is small.** The QCNet extension does not reproduce its stopped-agent accuracy failure. QCNet changes architecture, capacity and training targets together, so this comparison does not isolate which difference matters. The small model's stopped-agent result also depends on prediction horizon.
 - **"Unnecessary hard braking" is a proxy.** It means the simulated ego hard-braked while the logged human did not. After their speeds diverge, that does not establish that braking was unnecessary for the simulated ego ([scoring](src/cityshift/closedloop_v2.py)).
-- **Before registration, throwaway smoke runs used the validation split as training data** to debug the pipeline. No design choice was made from their scores; this is disclosed as deviation 1.
+- **Stage 3 sham is dose-limited.** It reached 43% of PATCH's dose, so Stage 3 establishes direction of effect; PATCH also changes both forecast trajectory and probability, and Stage 3 does not isolate focal-selection bias as the only cause. The dose-matched comparison is Stage 4.
+- **H12 is TRIM with a constant-velocity fallback** (about 67% of stopped agents have no mode within 2 m), so it does not by itself show that dropping moving-mode probability is sufficient. Study A runs the arm without the fallback.
+- **Pipeline-debugging runs before registration** used the validation split as training data. No design choice was made from their scores; this is disclosed as deviation 1.
 
 ## Audit trail
 
