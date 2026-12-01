@@ -4,13 +4,13 @@
 
 A pre-registered study on the [Argoverse 2 motion forecasting dataset](https://www.argoverse.org/av2.html) of a learned predictor that made a planner brake for parked cars. It finds the failure, fixes it, replicates the fix on fresh scenes against a dose-matched sham, and reports the fixes that failed.
 
-<a href="https://youtu.be/X_JOo6AltDY"><img src="https://img.youtube.com/vi/X_JOo6AltDY/maxresdefault.jpg" alt="21-second demo: the model predicts parked cars will drive off, the car brakes for them, and the stopped-agent fix lets it drive through" width="270"></a>
+**Unnecessary hard brakes cut by 44.9% with a pre-registered fix for a trajectory predictor that made the planner brake for parked cars.**
+
+Closed-loop log-replay simulation on 8,140 fresh Argoverse 2 scenes that no compared model was trained on (99.375% CI 37.7 to 51.4%); collisions within the registered +0.3 pp margin; 41.0 pp beyond a dose-matched sham.
+
+<a href="https://youtu.be/X_JOo6AltDY"><img src="https://img.youtube.com/vi/X_JOo6AltDY/maxresdefault.jpg" alt="21-second demo: the model predicts parked cars will drive off, the car brakes for them, and the stopped-agent fix lets it drive through" width="700"></a>
 
 *21-second demo (YouTube): real outputs of one trained model on an Argoverse 2 scene.*
-
-## Headline result
-
-**Unnecessary hard brakes cut by 44.9% with a pre-registered fix for a trajectory predictor that made the planner brake for parked cars.**<br><sub>Closed-loop log-replay simulation on 8,140 fresh Argoverse 2 scenes no compared model trained on (99.375% CI 37.7 to 51.4%); collisions within the registered +0.3 pp margin; 41.0 pp beyond a dose-matched sham.</sub>
 
 ## What it does
 
