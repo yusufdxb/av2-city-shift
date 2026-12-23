@@ -21,3 +21,24 @@ Limitations and audit trail, moved from the front-page README.
 **v2:** [the evidence guide](v2.md) links every extension, correction and result. [`audit_v2.py`](../scripts/audit_v2.py) independently checks the R/G/Q/S cohorts, gates, estimates, intervals and verdicts, plus both stricter excess-braking outcomes. [`audit_v2_amendments.py`](../scripts/audit_v2_amendments.py) checks H/F, including the fixed horizon schedule and the 23 validation scenes without selected planner agents. The release includes portable checkpoints, input-content fingerprints, the historical provenance limits and per-file inventories.
 
 **Stages 1 to 4 are complete and audited.** 28 training runs (22 for Stages 1 and 2, three MULTI for Stage 3, three MIX for Stage 4), Stages 1, 2, 3a, 3 and 4, and the deployment gate ran as pre-registered. From the released per-row tables, [`scripts/audit_decisions.py`](../scripts/audit_decisions.py) independently re-derives every registered decision (H1 to H13): each point estimate, a fresh bootstrap interval, and the verdict; [`audit_recompute.py`](../scripts/audit_recompute.py), [`audit_stage3.py`](../scripts/audit_stage3.py) and [`audit_stage4.py`](../scripts/audit_stage4.py) recompute the point estimates from the released files (`sha256sum -c` checks those against the SHA256SUMS lists). The decision audit also re-checks every registered gate (positive controls, event floors, undefined-ratio rules, the Stage 3 sham rule and the Stage 4 dose gate) at the CI level fixed in each preregistration, and settles any bound near its threshold with a high-draw bootstrap (100,000 draws; 20,000 for H2 and H3) and, for H1, H4 and the Stage 4 components, an exact replay of the report's resampling. Each stage's hypotheses, arms, and kill criteria were committed before that stage's scoring. (Throwaway pipeline-debugging runs used validation data before the Stage 1 registration; that is disclosed as deviation 1 and no design choice came from it.)
+
+## Checks in brief
+
+| Check | Result | Where |
+|---|---|---|
+| Registered hypotheses | 13 original, plus later replication and scope tests | [docs/preregistration](preregistration) |
+| Training runs | 37 completed | [docs/RESULTS.md](RESULTS.md) |
+| Independent recomputation, extension | Checks cohorts, gates and verdicts | `scripts/audit_v2.py` |
+| Independent recomputation | Re-derives all 13 original registered decisions | `scripts/audit_decisions.py` |
+| Collision-checker calibration | 0.42% at-fault on replayed human drives | Needs below 1% |
+| Stand-still forecast control | Collides 5.2x as often as the model | Needs at least 2x |
+| TensorRT FP16 vs FP32 reference | Within 1% on minFDE and miss rate | Deployment gate |
+| Unit tests and lint | Run in CI | `.github/workflows/ci.yml` |
+
+## Limitations in brief
+
+- The closed loop is a privileged harness, not a driving simulator: speed-only planning along the human's logged route, other agents replay their logs, and the window is 6 s.
+- 77 to 84% of at-fault collisions happen after the car passes the end of the logged route. Scored only on the route, the registered collision control fails, so the collision margin mostly measures driving past the route end, and route-only collision results are weak evidence.
+- These experiments do not establish collision safety. Hard braking is a proxy: the simulated car braked while the logged human did not.
+- One dataset, six US cities, a small model. Intervals are conditional on these cities and trained checkpoints, and do not capture retraining variance.
+- The stopped-agent failure is model- and horizon-dependent: a stronger model does not show it, the small model does not show it at two-second endpoints, and the stronger model's planning claims are uninterpretable.

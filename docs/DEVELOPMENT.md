@@ -220,3 +220,21 @@ Argoverse 2 data is © 2021 Argo AI, LLC, provided under [CC BY-NC-SA 4.0](https
   year      = {2021}
 }
 ```
+
+## Quick start and code map
+
+```bash
+pip install -e ".[dev]"
+# check the published numbers without retraining (row-level tables are attached to GitHub releases)
+gh release download v1.2 -R yusufdxb/av2-city-shift -p stage4-per-row-results.tar.gz && tar xzf stage4-per-row-results.tar.gz
+python scripts/audit_stage4.py       # recomputes the replication results from the released tables
+pytest -q                            # 40 scene-builder checks are generated only when the raw training data is present
+```
+
+`audit_stage4.py` is the independent recomputation for the fresh-scene replication; it imports nothing from the package. The other audit scripts, the full rerun and the data download are in [docs/DEVELOPMENT.md](DEVELOPMENT.md#reproduce).
+
+- `src/cityshift/model.py`, `train.py`: a 1.44M-parameter query-based transformer predictor and its training loop.
+- `src/cityshift/closedloop.py` and later variants: the closed-loop planning harness that scores collisions and hard brakes.
+- `src/cityshift/export_trt.py`: ONNX and TensorRT export with a parity gate.
+- `scripts/audit_*.py`: independent recomputation of every registered decision from the released tables.
+- `docs/preregistration/`: the registrations and their deviation logs.
