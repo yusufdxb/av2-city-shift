@@ -233,3 +233,26 @@ Every on-route verdict is uninterpretable because of the last row; the estimates
 - **Without the fallback, dropping moving-mode probability gets most of what constant velocity gets, but only on a small share of the braking.** Study A (pre-registered, run on the GPU after an exact 300-drive rerun of the focal-only arm; [runner](../src/cityshift/followup_a.py), [analysis](../src/cityshift/study_a.py), [result](../reports/followups/study_a.json)) restricts both changes to stopped agents whose own forecast has a mode ending within 2 m: TRIM-NF removes the other modes' probability, PATCH-SUB replaces the forecast with constant velocity, under the same eligibility rule with almost identical realised counts (367,206 and 367,243 agent-replans; the agent sets themselves can differ once the drives diverge). TRIM-NF cuts unnecessary hard brakes by 6.4% [3.4, 9.2] and PATCH-SUB by 7.8% [4.7, 10.7], a ratio of 0.82 [0.66, 0.95], above the registered 0.5 bar; TRIM-NF's collisions are +0.04 pp [-0.02, +0.09]. So on this eligible subset (agents whose forecast includes a mode ending within 2 m, which is not the same as staying within 2 m throughout), removing the moving modes' probability captures most of what constant velocity does. But PATCH-SUB, which leaves the other two thirds of stopped agents (those with no stationary mode) alone, gets 8% against PATCH's 45%, so most of PATCH's reduction depends on the agents for which the model predicts only motion (effects are not strictly additive).
 
 - **In a stop-line harness, the braking result holds on the same scenes.** Study E (pre-registered after a CPU pilot on development scenes; [stop-line harness](../src/cityshift/closedloop_v4.py), [runner](../src/cityshift/followup_e.py), [analysis](../src/cityshift/study_e.py), [result](../reports/followups/study_e.json)) reran the Stage 4 arms on the same 8,140-scene pool with the end of the logged route as a stop line: when feasible, the planner chooses accelerations after which it can still stop there at 3 m/s^2 or less. The rule is not guaranteed feasible in every state, so it was checked: across all 122,100 drives there were no infeasible replans and no drive passed the route end by more than 1 cm (maximum overshoot below 1e-6 m; [diagnostics](../reports/followups/study_e_stopline_diagnostics.json)). This is a robustness check of the braking result under a changed planner on scenes already analysed, not an independent replication, and 70% is not comparable to Stage 4's 45% as an improvement. Braking only, because in the pilot no arm collided more often than the replayed human drive does (here 0.23 to 0.31% of drives, against 0.38% for the human's own drive). The focal-only model still phantom-brakes at 10x the oracle's rate (6.7% vs 0.7%, the registered control). PATCH cuts unnecessary hard brakes by 70% [66, 73], TRIM by 68% [65, 72], and PATCH's reduction exceeds the dose-matched sham's (realised dose 100.0%) by 37 pp [32, 42]: all three registered bars are met. One difference from Stage 4: the sham alone cuts braking by 33% [27, 38] here, against 4% in Stage 4, so random constant-velocity substitution (which also picks stopped agents) helps much more in this harness; why is not tested. Matching the substitution count does not match the risk removed.
+
+## Summary, formerly on the front page
+
+A pre-registered study on the [Argoverse 2 motion forecasting dataset](https://www.argoverse.org/av2.html) of a learned predictor that made a planner brake for parked cars. It finds the failure, fixes it, replicates the fix on fresh scenes against a dose-matched sham, and reports the fixes that failed.
+
+**Unnecessary hard brakes cut by 44.9% with a pre-registered fix for a trajectory predictor that made the planner brake for parked cars.**
+
+Closed-loop log-replay simulation on 8,140 fresh Argoverse 2 scenes that no compared model was trained on (99.375% CI 37.7 to 51.4%); collisions within the registered +0.3 pp margin; 41.0 pp beyond a dose-matched sham.
+
+- Finds that the predictor misses parked cars far more than constant velocity does.
+- Fixes it with a constant-velocity forecast for stopped agents, replicated on fresh scenes.
+- Reports the fixes that failed, plus a TensorRT path and independent audit scripts.
+
+| Measure | Value | Basis |
+|---|---|---|
+| Unnecessary hard brakes, fix vs original model | 44.9% fewer | 8,140 fresh scenes; CI 37.7 to 51.4% |
+| Reduction beyond a dose-matched sham | 41.0 pp | CI 32.8 to 50.2 pp |
+| Collision change from the fix | +0.04 pp | Margin +0.3 pp; CI -0.14 to +0.22 pp |
+| Reduction on a disjoint 10,000-scene reserve | 61.2% | Stop-line harness; 29.3 pp beyond sham; CI 55.5 to 66.4% |
+| Stopped-agent miss rate, model vs constant velocity | 0.52 vs 0.09 | Stopped non-focal agents; CI +0.424 to +0.436 (difference) |
+| Retraining on all scored agents, hard brakes | 1.1% more | No reduction; reduction CI -6.3 to +3.6% |
+| Miss rate in an unseen city | +5.3% | 98.75% CI 3.3 to 7.2%; 6 cities |
+| Planning failures in an unseen city | +4.3% | Below the registered +10% bar |
